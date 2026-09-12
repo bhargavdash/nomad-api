@@ -55,6 +55,8 @@ model Trip {
   days        ItineraryDay[]
   stops       Stop[]
   researchJob ResearchJob?
+  members     TripMember[]
+  expenses    Expense[]
 
   @@map("trips")
 }
@@ -135,4 +137,47 @@ model TrendingCache {
   refreshedAt DateTime @default(now()) @map("refreshed_at") @db.Timestamptz
 
   @@map("trending_cache")
+}
+
+model TripMember {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId    String   @map("trip_id") @db.Uuid
+  profileId String?  @map("profile_id") @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  trip          Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  expensesPaid  Expense[]      @relation("ExpensePayer")
+  splits        ExpenseSplit[]
+
+  @@map("trip_members")
+}
+
+model Expense {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId      String   @map("trip_id") @db.Uuid
+  paidById    String   @map("paid_by_id") @db.Uuid
+  amount      Decimal  @db.Decimal(12, 2)
+  currency    String   @default("INR")
+  description String
+  category    String?
+  spentAt     DateTime @default(now()) @map("spent_at") @db.Timestamptz
+
+  trip   Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  paidBy TripMember     @relation("ExpensePayer", fields: [paidById], references: [id])
+  splits ExpenseSplit[]
+
+  @@map("expenses")
+}
+
+model ExpenseSplit {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  expenseId String  @map("expense_id") @db.Uuid
+  memberId  String  @map("member_id") @db.Uuid
+  share     Decimal @db.Decimal(12, 2)
+
+  expense Expense    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  member  TripMember @relation(fields: [memberId], references: [id])
+
+  @@map("expense_splits")
 }

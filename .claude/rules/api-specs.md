@@ -22,6 +22,13 @@ paths:
 | `DELETE` | `/api/v1/trips/:id` | Yes | — | `{ deleted: true }` | 200/404 |
 | `GET` | `/api/v1/trips/:id/research` | Yes | — | `ResearchJobResponse` | 200/404 |
 | `POST` | `/api/v1/trips/:id/refine` | Yes | `{ instruction }` | `{ accepted, trip_id, mode }` | 202/400/409 |
+| `GET` | `/api/v1/trips/:id/members` | Yes | — | `{ members }` | 200/404 |
+| `POST` | `/api/v1/trips/:id/members` | Yes | `{ name }` | `{ member }` | 201/404 |
+| `DELETE` | `/api/v1/trips/:id/members/:mid` | Yes | — | `{ deleted: true }` | 200/404 |
+| `GET` | `/api/v1/trips/:id/expenses` | Yes | — | `{ expenses }` | 200/404 |
+| `POST` | `/api/v1/trips/:id/expenses` | Yes | `{ paid_by_id, amount, description, split_member_ids }` | `{ expense }` | 201/400/404 |
+| `DELETE` | `/api/v1/trips/:id/expenses/:eid` | Yes | — | `{ deleted: true }` | 200/404 |
+| `GET` | `/api/v1/trips/:id/settle` | Yes | — | `{ currency, balances, transfers }` | 200/404 |
 | `GET` | `/api/v1/public/trips/:id/full` | No | — | `{ trip, days[] }` (no `userId`) | 200/404 |
 | `GET` | `/api/v1/trending` | No | — | `{ destinations }` | 200 |
 | `GET` | `/api/v1/insights` | No | — | `{ insights }` | 200 |

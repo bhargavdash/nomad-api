@@ -12,6 +12,7 @@ import tripRoutes from './routes/trips.js';
 import researchRoutes from './routes/research.js';
 import feedRoutes from './routes/feed.js';
 import publicRoutes from './routes/public.js';
+import expenseRoutes from './routes/expenses.js';
 
 const app = express();
 
@@ -55,6 +56,7 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/profile', profileRoutes);
 app.use('/api/v1/trips', tripRoutes);
 app.use('/api/v1/trips', researchRoutes); // /trips/:id/research
+app.use('/api/v1/trips', expenseRoutes);
 app.use('/api/v1/public', publicRoutes);
 app.use('/api/v1', feedRoutes); // /trending
 
