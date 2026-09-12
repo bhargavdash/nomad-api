@@ -4,6 +4,8 @@ import rateLimit from 'express-rate-limit';
 import { authMiddleware } from '../middleware/auth.js';
 import * as tripService from '../services/trip.service.js';
 import { startResearchWorker } from '../workers/research.worker.js';
+import { startRefineWorker } from '../workers/refine.worker.js';
+import * as refineService from '../services/refine.service.js';
 import { devLog, devWarn } from '../utils/log.js';
 
 // Key by userId so each authenticated user gets their own independent 10/hour
@@ -118,6 +120,49 @@ router.delete('/:id', authMiddleware, async (req, res) => {
     return;
   }
   res.json({ deleted: true });
+});
+
+const refineLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => (req as typeof req & { userId?: string }).userId ?? req.ip ?? 'unknown',
+  message: { error: 'Refine limit reached. Try again in a few minutes.' },
+});
+
+const refineSchema = z.object({
+  instruction: z.string().trim().min(1).max(2000),
+});
+
+// POST /api/v1/trips/:id/refine — targeted itinerary refine (FI-1)
+router.post('/:id/refine', authMiddleware, refineLimiter, async (req, res) => {
+  const parsed = refineSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
+    return;
+  }
+
+  const tripId = paramStr(req.params.id);
+  const built = await refineService.buildRefinePayload(
+    req.userId!,
+    tripId,
+    parsed.data.instruction,
+  );
+  if (!built.ok) {
+    res.status(built.status).json({ error: built.error });
+    return;
+  }
+
+  try {
+    await refineService.markRefineJobStarted(tripId);
+  } catch {
+    res.status(404).json({ error: 'Research job not found' });
+    return;
+  }
+
+  void startRefineWorker(built.payload);
+  res.status(202).json({ accepted: true, trip_id: tripId, mode: 'refine' });
 });
 
 const updateStopSchema = z.object({

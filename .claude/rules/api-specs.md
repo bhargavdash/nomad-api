@@ -21,10 +21,21 @@ paths:
 | `PATCH` | `/api/v1/trips/:id` | Yes | `{ status?, emoji? }` | `{ trip }` | 200/404 |
 | `DELETE` | `/api/v1/trips/:id` | Yes | — | `{ deleted: true }` | 200/404 |
 | `GET` | `/api/v1/trips/:id/research` | Yes | — | `ResearchJobResponse` | 200/404 |
+| `POST` | `/api/v1/trips/:id/refine` | Yes | `{ instruction }` | `{ accepted, trip_id, mode }` | 202/400/409 |
 | `GET` | `/api/v1/trending` | No | — | `{ destinations }` | 200 |
 | `GET` | `/api/v1/insights` | No | — | `{ insights }` | 200 |
 
 ## Request Schemas
+
+### RefineBody (POST /trips/:id/refine)
+```typescript
+{
+  instruction: string;  // required, 1–2000 chars
+}
+```
+Only allowed when `trip.status === 'ready'` and no research/refine job is in flight.
+Resets the existing research job so `GET /trips/:id/research` can be polled.
+Does not change `trip.status` (itinerary stays visible).
 
 ### CreateTripBody (POST /trips)
 ```typescript
