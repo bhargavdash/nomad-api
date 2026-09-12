@@ -37,6 +37,7 @@ export async function startResearchWorker(
     pace: tripData.pace ?? 'Balanced',
     budget: tripData.budget ?? 'Medium',
     preferences: tripData.preferences ?? null,
+    women_solo_traveller: tripData.women_solo_traveller ?? false,
   };
 
   try {

@@ -20,6 +20,7 @@ export type RefineAgentPayload = {
   pace: string;
   budget: string;
   preferences: string | null;
+  women_solo_traveller: boolean;
   instruction: string;
   current_itinerary: Record<string, unknown>;
   locked_stop_ids: string[];
@@ -128,6 +129,7 @@ export async function buildRefinePayload(
     pace: trip.pace && PACES.has(trip.pace) ? trip.pace : 'Balanced',
     budget: trip.budget && BUDGETS.has(trip.budget) ? trip.budget : 'Medium',
     preferences: trip.preferences,
+    women_solo_traveller: trip.womenSoloTraveller,
     instruction,
     current_itinerary,
     locked_stop_ids,

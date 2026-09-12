@@ -26,6 +26,7 @@ export interface CreateTripBody {
   pace?: PaceType;
   budget?: BudgetTier;
   preferences?: string;
+  women_solo_traveller?: boolean;
 }
 
 export interface ResearchDiscovery {

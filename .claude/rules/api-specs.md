@@ -50,6 +50,7 @@ Does not change `trip.status` (itinerary stays visible).
   pace?: 'Slow & Soulful' | 'Balanced' | 'Action-Packed';
   budget?: '$' | '$$' | '$$$' | '$$$$';
   preferences?: string;           // free-text
+  women_solo_traveller?: boolean; // FI-8 — personalization signal, default false
 }
 ```
 

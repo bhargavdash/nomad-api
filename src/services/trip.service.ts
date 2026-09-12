@@ -15,6 +15,7 @@ export async function createTrip(userId: string, body: CreateTripBody) {
       pace: body.pace ?? null,
       budget: body.budget ?? null,
       preferences: body.preferences ?? null,
+      womenSoloTraveller: body.women_solo_traveller ?? false,
       status: 'researching',
     },
   });

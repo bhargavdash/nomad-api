@@ -47,6 +47,7 @@ model Trip {
   stayByCity        Json?    @map("stay_by_city")
   budgetEstimate    String?  @map("budget_estimate")
   currencyAdvice    String?  @map("currency_advice")
+  womenSoloTraveller Boolean  @default(false) @map("women_solo_traveller")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 

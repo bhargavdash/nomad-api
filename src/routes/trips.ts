@@ -51,6 +51,7 @@ const createTripSchema = z.object({
   pace: z.enum(['Slow & Soulful', 'Balanced', 'Action-Packed']).optional(),
   budget: z.enum(['Low', 'Medium', 'High', 'Very-High']).optional(),
   preferences: z.string().optional(),
+  women_solo_traveller: z.boolean().optional(),
 });
 
 // POST /api/v1/trips — create trip + start research
