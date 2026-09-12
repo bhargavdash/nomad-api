@@ -161,8 +161,9 @@ router.post('/:id/refine', authMiddleware, refineLimiter, async (req, res) => {
 
   try {
     await refineService.markRefineJobStarted(tripId);
-  } catch {
-    res.status(404).json({ error: 'Research job not found' });
+  } catch (err) {
+    devWarn('[POST /trips/:id/refine] failed to reset research job', err);
+    res.status(500).json({ error: 'Could not start refine job' });
     return;
   }
 

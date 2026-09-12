@@ -137,9 +137,18 @@ export async function buildRefinePayload(
 }
 
 export async function markRefineJobStarted(tripId: string) {
-  return prisma.researchJob.update({
+  return prisma.researchJob.upsert({
     where: { tripId },
-    data: {
+    create: {
+      tripId,
+      status: 'building',
+      phase: 5,
+      progress: 10,
+      message: 'REFINING YOUR ITINERARY...',
+      error: null,
+      startedAt: new Date(),
+    },
+    update: {
       status: 'building',
       phase: 5,
       progress: 10,
