@@ -75,11 +75,17 @@ export async function getTripFull(userId: string, tripId: string) {
 }
 
 export async function updateTrip(userId: string, tripId: string, data: { status?: string }) {
-  // Verify ownership first
   const existing = await prisma.trip.findFirst({
     where: { id: tripId, userId },
   });
   if (!existing) return null;
+
+  if (data.status === 'active') {
+    await prisma.trip.updateMany({
+      where: { userId, status: 'active', NOT: { id: tripId } },
+      data: { status: 'ready' },
+    });
+  }
 
   return prisma.trip.update({
     where: { id: tripId },
@@ -102,7 +108,14 @@ export async function updateStop(
   userId: string,
   tripId: string,
   stopId: string,
-  data: { locked?: boolean; name?: string; description?: string; time?: string; ampm?: string },
+  data: {
+    locked?: boolean;
+    name?: string;
+    description?: string;
+    time?: string;
+    ampm?: string;
+    visited?: boolean;
+  },
 ) {
   // Verify the stop belongs to a trip owned by this user
   const stop = await prisma.stop.findFirst({

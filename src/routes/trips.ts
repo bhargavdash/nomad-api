@@ -178,6 +178,7 @@ const updateStopSchema = z.object({
   description: z.string().optional(),
   time: z.string().optional(),
   ampm: z.enum(['AM', 'PM']).optional(),
+  visited: z.boolean().optional(),
 });
 
 // PATCH /api/v1/trips/:id/stops/:stopId — lock/edit a stop

@@ -91,6 +91,7 @@ model Stop {
   source      String
   tags        String[]
   locked      Boolean  @default(false)
+  visited     Boolean  @default(false)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
