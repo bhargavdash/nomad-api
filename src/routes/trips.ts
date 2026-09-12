@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { authMiddleware } from '../middleware/auth.js';
 import * as tripService from '../services/trip.service.js';
 import { startResearchWorker } from '../workers/research.worker.js';
@@ -12,12 +12,17 @@ import { devLog, devWarn } from '../utils/log.js';
 // bucket. IP-based keying is unfair for users behind shared NAT and less
 // meaningful for mobile clients that change IPs frequently. auth runs before
 // this limiter so req.userId is guaranteed to be populated.
+function userRateKey(req: { userId?: string; ip?: string }): string {
+  if (req.userId) return req.userId;
+  return ipKeyGenerator(req.ip ?? 'unknown');
+}
+
 const tripCreationLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 10,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => (req as typeof req & { userId?: string }).userId ?? req.ip ?? 'unknown',
+  keyGenerator: (req) => userRateKey(req as typeof req & { userId?: string }),
   message: { error: 'Trip creation limit reached. Try again in an hour.' },
 });
 
@@ -127,7 +132,7 @@ const refineLimiter = rateLimit({
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => (req as typeof req & { userId?: string }).userId ?? req.ip ?? 'unknown',
+  keyGenerator: (req) => userRateKey(req as typeof req & { userId?: string }),
   message: { error: 'Refine limit reached. Try again in a few minutes.' },
 });
 
