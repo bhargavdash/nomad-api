@@ -1,33 +1,23 @@
 import { env } from '../env.js';
 import { prisma } from '../db/client.js';
+import { dispatchAgentTask } from '../services/tasks.service.js';
 import type { RefineAgentPayload } from '../services/refine.service.js';
 
 /**
- * Fire-and-forget POST to nomad-agent /agent/refine.
+ * Dispatch a refine job to nomad-agent /agent/refine.
  *
- * Mirrors research.worker.ts: 202 from the agent, job marked failed on
- * transport/non-2xx. Trip.status is left as `ready` so the itinerary stays up.
+ * Uses Cloud Tasks in production (or direct HTTP locally). The caller MUST
+ * await this before sending the HTTP response so Cloud Run does not throttle
+ * CPU before enqueue completes. Trip.status stays `ready` on failure.
  */
 export async function startRefineWorker(payload: RefineAgentPayload): Promise<void> {
-  const url = `${env.AGENT_SERVICE_URL}/agent/refine`;
+  const url = `${env.AGENT_SERVICE_URL.replace(/\/+$/, '')}/agent/refine`;
   console.log(`[RefineWorker] tripId=${payload.trip_id} → POST ${url}`);
 
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${env.INTERNAL_AGENT_SECRET}`,
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new Error(`Agent ${res.status}: ${body.slice(0, 200)}`);
-    }
-
-    console.log(`[RefineWorker] tripId=${payload.trip_id} → ${res.status} accepted`);
+    const result = await dispatchAgentTask('/agent/refine', payload);
+    const detail = result.taskName ?? result.status ?? 'ok';
+    console.log(`[RefineWorker] tripId=${payload.trip_id} → accepted (${result.mode}: ${detail})`);
   } catch (err) {
     let message: string;
     if (err instanceof Error) {

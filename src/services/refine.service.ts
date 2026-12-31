@@ -1,4 +1,5 @@
 import { prisma } from '../db/client.js';
+import { failJobIfStale } from './research.service.js';
 import type { Prisma } from '@prisma/client';
 import type { SourceType } from '../types/index.js';
 
@@ -70,7 +71,7 @@ export async function buildRefinePayload(
     return { ok: false, status: 409, error: 'No itinerary to refine' };
   }
 
-  const job = trip.researchJob;
+  const job = trip.researchJob ? await failJobIfStale(trip.researchJob) : null;
   if (
     job &&
     (job.status === 'researching' || job.status === 'building' || job.status === 'pending')

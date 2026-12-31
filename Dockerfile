@@ -36,10 +36,7 @@ RUN npx prisma generate
 # Copy compiled output from builder
 COPY --from=builder /app/dist ./dist/
 
-# Copy entrypoint
-COPY start.sh ./start.sh
-RUN chmod +x ./start.sh
+ENV PORT=8080
+EXPOSE 8080
 
-EXPOSE 3000
-
-ENTRYPOINT ["./start.sh"]
+CMD ["node", "dist/index.js"]

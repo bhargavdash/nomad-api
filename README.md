@@ -113,6 +113,7 @@ See `.env.example` for required variables:
 - `SUPABASE_SERVICE_ROLE_KEY` — Supabase service role key
 - `SUPABASE_JWT_SECRET` — JWT secret for token verification
 - `DATABASE_URL` — Direct Postgres connection string
-- `AGENT_SERVICE_URL` — URL of the `nomad-agent` Python service (local: `http://localhost:8001`; production: existing Railway/private-network URL, not the public API domain)
-- `CORS_ORIGINS` — comma-separated browser origins (defaults include the Vercel frontend, local Next.js, and `https://nomad.coredeploy.site`)
-- `INTERNAL_AGENT_SECRET` — Shared secret for Node → Python auth; must match `INTERNAL_AGENT_SECRET` in `nomad-agent`
+- `AGENT_SERVICE_URL` — URL of the `nomad-agent` Python service (local: `http://localhost:8001`; production: private GCP Cloud Run `*.run.app` URL)
+- `CORS_ORIGINS` — comma-separated browser origins (defaults to `https://nomad-web-ten.vercel.app,http://localhost:3000`)
+- `INTERNAL_AGENT_SECRET` — Shared secret for Node → Python auth via `X-Internal-Secret`; must match `INTERNAL_AGENT_SECRET` in `nomad-agent`
+- `CLOUD_TASKS_PROJECT` / `CLOUD_TASKS_LOCATION` / `CLOUD_TASKS_QUEUE` / `CLOUD_TASKS_SERVICE_ACCOUNT_EMAIL` — optional GCP Cloud Tasks config for production Cloud Run dispatch (omit locally for direct HTTP fallback)

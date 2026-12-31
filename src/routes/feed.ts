@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../db/client.js';
-import { env } from '../env.js';
 import { currentSeason, currentSeasonKey } from '../services/season.service.js';
+import { dispatchAgentTask } from '../services/tasks.service.js';
 
 const router = Router();
 
@@ -32,17 +32,10 @@ async function triggerAgentRefresh(seasonKey: string): Promise<void> {
   refreshLastAt = now;
 
   try {
-    const res = await fetch(`${env.AGENT_SERVICE_URL}/agent/trending-refresh`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${env.INTERNAL_AGENT_SECRET}`,
-      },
-      body: JSON.stringify({ season_key: seasonKey }),
-    });
-    if (!res.ok) {
-      console.error(`[trending] agent refresh returned ${res.status} for ${seasonKey}`);
-    }
+    const result = await dispatchAgentTask('/agent/trending-refresh', { season_key: seasonKey });
+    console.log(
+      `[trending] agent refresh dispatched for ${seasonKey} (${result.mode}: ${result.taskName ?? result.status ?? 'ok'})`,
+    );
   } catch (err) {
     console.error('[trending] agent refresh failed:', err);
   }
@@ -68,7 +61,8 @@ router.get('/trending', async (_req, res) => {
     row = await prisma.trendingCache.findFirst({
       orderBy: { refreshedAt: 'desc' },
     });
-    triggerAgentRefresh(key).catch((err) => console.error('[trending] refresh task threw:', err));
+    // Await enqueue/dispatch before replying so Cloud Run keeps CPU allocated.
+    await triggerAgentRefresh(key);
   }
 
   const payload: TrendingPayload = isPayload(row?.payload)

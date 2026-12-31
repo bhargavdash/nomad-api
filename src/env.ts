@@ -14,24 +14,24 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_SECRET_KEY: z.string().min(1).optional(), // sb_secret_... (replaces legacy service_role JWT)
 
-  // nomad-agent (Python FastAPI + LangGraph) integration — see FRONTEND_INTEGRATION_PLAN.md
+  // nomad-agent (Python FastAPI + LangGraph) integration
   // Base URL of the agent service. Local: http://localhost:8001.
-  // Production: Railway private-network hostname of nomad-agent (not the public
-  // Cloudflare API domain). Keep the existing Railway value; do not point this
-  // at https://api.coredeploy.site.
+  // Production: private GCP Cloud Run URL (*.run.app) of nomad-agent.
   AGENT_SERVICE_URL: z.string().url(),
-  // Shared secret used to authenticate Node → Python calls. Must byte-match
-  // nomad-agent/.env INTERNAL_AGENT_SECRET; mismatch results in 401 + failed trip.
+  // Shared secret used to authenticate Node → Python calls via X-Internal-Secret.
+  // Must byte-match nomad-agent/.env INTERNAL_AGENT_SECRET; mismatch → 401.
   INTERNAL_AGENT_SECRET: z.string().min(16),
 
+  // Optional Cloud Tasks configuration (enabled in GCP Cloud Run production).
+  // When CLOUD_TASKS_PROJECT and CLOUD_TASKS_QUEUE are unset (local dev),
+  // dispatches fall back to direct HTTP POSTs to AGENT_SERVICE_URL.
+  CLOUD_TASKS_PROJECT: z.string().min(1).optional(),
+  CLOUD_TASKS_LOCATION: z.string().min(1).default('asia-northeast1'),
+  CLOUD_TASKS_QUEUE: z.string().min(1).optional(),
+  CLOUD_TASKS_SERVICE_ACCOUNT_EMAIL: z.string().email().optional(),
+
   // Comma-separated browser origins for CORS. React Native ignores CORS.
-  // Default keeps the current Vercel frontend and local Next.js origin, and
-  // allows a future https://nomad.coredeploy.site frontend without a code change.
-  CORS_ORIGINS: z
-    .string()
-    .default(
-      'https://nomad-web-ten.vercel.app,http://localhost:3000,https://nomad.coredeploy.site',
-    ),
+  CORS_ORIGINS: z.string().default('https://nomad-web-ten.vercel.app,http://localhost:3000'),
 });
 
 export const env = envSchema.parse(process.env);

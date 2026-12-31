@@ -82,8 +82,8 @@ router.post('/', authMiddleware, tripCreationLimiter, async (req, res) => {
 
   devLog('[POST /trips] Created trip id:', trip.id, '| researchJob id:', researchJob.id);
 
-  // Kick off the research worker (async, non-blocking — fire & forget)
-  void startResearchWorker(trip.id, req.userId!, parsed.data);
+  // Await enqueue/dispatch before replying so Cloud Run keeps CPU allocated.
+  await startResearchWorker(trip.id, req.userId!, parsed.data);
 
   res.status(201).json({ trip, research_job: researchJob });
 });
@@ -207,7 +207,8 @@ router.post('/:id/refine', authMiddleware, refineLimiter, async (req, res) => {
     return;
   }
 
-  void startRefineWorker(built.payload);
+  // Await enqueue/dispatch before replying so Cloud Run keeps CPU allocated.
+  await startRefineWorker(built.payload);
   res.status(202).json({ accepted: true, trip_id: tripId, mode: 'refine' });
 });
 

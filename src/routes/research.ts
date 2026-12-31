@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth.js';
-import { getResearchJob } from '../services/research.service.js';
+import { failJobIfStale, getResearchJob } from '../services/research.service.js';
 import { getTripById } from '../services/trip.service.js';
 import { isUuid } from '../utils/validate.js';
 
@@ -25,11 +25,13 @@ router.get('/:id/research', authMiddleware, async (req, res) => {
     return;
   }
 
-  const job = await getResearchJob(tripId);
-  if (!job) {
+  const rawJob = await getResearchJob(tripId);
+  if (!rawJob) {
     res.status(404).json({ error: 'Research job not found' });
     return;
   }
+
+  const job = await failJobIfStale(rawJob);
 
   res.json({
     status: job.status,
