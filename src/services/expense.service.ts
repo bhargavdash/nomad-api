@@ -23,8 +23,17 @@ export async function deleteMember(userId: string, tripId: string, memberId: str
   if (!(await ownedTrip(userId, tripId))) return null;
   const member = await prisma.tripMember.findFirst({ where: { id: memberId, tripId } });
   if (!member) return null;
+
+  const [paidCount, splitCount] = await Promise.all([
+    prisma.expense.count({ where: { paidById: memberId } }),
+    prisma.expenseSplit.count({ where: { memberId } }),
+  ]);
+  if (paidCount > 0 || splitCount > 0) {
+    return { error: 'Cannot remove a member who is part of an expense' as const };
+  }
+
   await prisma.tripMember.delete({ where: { id: memberId } });
-  return true;
+  return { deleted: true as const };
 }
 
 export async function listExpenses(userId: string, tripId: string) {
@@ -52,18 +61,18 @@ export async function addExpense(
   const members = await prisma.tripMember.findMany({ where: { tripId } });
   const ids = new Set(members.map((m) => m.id));
   if (!ids.has(data.paidById)) return { error: 'payer is not a member of this trip' as const };
-  if (data.splitMemberIds.length === 0)
-    return { error: 'split requires at least one member' as const };
-  if (data.splitMemberIds.some((id) => !ids.has(id))) {
+  const uniqueSplitIds = Array.from(new Set(data.splitMemberIds));
+  if (uniqueSplitIds.length === 0) return { error: 'split requires at least one member' as const };
+  if (uniqueSplitIds.some((id) => !ids.has(id))) {
     return { error: 'split includes a member not on this trip' as const };
   }
 
   const totalPaise = toPaise(data.amount);
   if (totalPaise <= 0) return { error: 'amount must be positive' as const };
-  const n = data.splitMemberIds.length;
+  const n = uniqueSplitIds.length;
   const base = Math.floor(totalPaise / n);
   const remainder = totalPaise - base * n;
-  const shares = data.splitMemberIds.map((id, i) => ({
+  const shares = uniqueSplitIds.map((id, i) => ({
     memberId: id,
     share: fromPaise(base + (i < remainder ? 1 : 0)),
   }));

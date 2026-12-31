@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authMiddleware } from '../middleware/auth.js';
 import * as expenseService from '../services/expense.service.js';
+import { isUuid } from '../utils/validate.js';
 
 const router = Router();
 
@@ -20,7 +21,12 @@ const expenseSchema = z.object({
 });
 
 router.get('/:id/members', authMiddleware, async (req, res) => {
-  const members = await expenseService.listMembers(req.userId!, paramStr(req.params.id));
+  const tripId = paramStr(req.params.id);
+  if (!isUuid(tripId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
+  const members = await expenseService.listMembers(req.userId!, tripId);
   if (!members) {
     res.status(404).json({ error: 'Trip not found' });
     return;
@@ -29,16 +35,17 @@ router.get('/:id/members', authMiddleware, async (req, res) => {
 });
 
 router.post('/:id/members', authMiddleware, async (req, res) => {
+  const tripId = paramStr(req.params.id);
+  if (!isUuid(tripId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
   const parsed = memberSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
-  const member = await expenseService.addMember(
-    req.userId!,
-    paramStr(req.params.id),
-    parsed.data.name,
-  );
+  const member = await expenseService.addMember(req.userId!, tripId, parsed.data.name);
   if (!member) {
     res.status(404).json({ error: 'Trip not found' });
     return;
@@ -47,20 +54,31 @@ router.post('/:id/members', authMiddleware, async (req, res) => {
 });
 
 router.delete('/:id/members/:mid', authMiddleware, async (req, res) => {
-  const ok = await expenseService.deleteMember(
-    req.userId!,
-    paramStr(req.params.id),
-    paramStr(req.params.mid),
-  );
-  if (!ok) {
+  const tripId = paramStr(req.params.id);
+  const memberId = paramStr(req.params.mid);
+  if (!isUuid(tripId) || !isUuid(memberId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
+  const result = await expenseService.deleteMember(req.userId!, tripId, memberId);
+  if (!result) {
     res.status(404).json({ error: 'Member not found' });
+    return;
+  }
+  if ('error' in result) {
+    res.status(409).json({ error: result.error });
     return;
   }
   res.json({ deleted: true });
 });
 
 router.get('/:id/expenses', authMiddleware, async (req, res) => {
-  const expenses = await expenseService.listExpenses(req.userId!, paramStr(req.params.id));
+  const tripId = paramStr(req.params.id);
+  if (!isUuid(tripId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
+  const expenses = await expenseService.listExpenses(req.userId!, tripId);
   if (!expenses) {
     res.status(404).json({ error: 'Trip not found' });
     return;
@@ -69,12 +87,17 @@ router.get('/:id/expenses', authMiddleware, async (req, res) => {
 });
 
 router.post('/:id/expenses', authMiddleware, async (req, res) => {
+  const tripId = paramStr(req.params.id);
+  if (!isUuid(tripId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
   const parsed = expenseSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
-  const created = await expenseService.addExpense(req.userId!, paramStr(req.params.id), {
+  const created = await expenseService.addExpense(req.userId!, tripId, {
     paidById: parsed.data.paid_by_id,
     amount: parsed.data.amount,
     description: parsed.data.description,
@@ -94,11 +117,13 @@ router.post('/:id/expenses', authMiddleware, async (req, res) => {
 });
 
 router.delete('/:id/expenses/:eid', authMiddleware, async (req, res) => {
-  const ok = await expenseService.deleteExpense(
-    req.userId!,
-    paramStr(req.params.id),
-    paramStr(req.params.eid),
-  );
+  const tripId = paramStr(req.params.id);
+  const expenseId = paramStr(req.params.eid);
+  if (!isUuid(tripId) || !isUuid(expenseId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
+  const ok = await expenseService.deleteExpense(req.userId!, tripId, expenseId);
   if (!ok) {
     res.status(404).json({ error: 'Expense not found' });
     return;
@@ -107,7 +132,12 @@ router.delete('/:id/expenses/:eid', authMiddleware, async (req, res) => {
 });
 
 router.get('/:id/settle', authMiddleware, async (req, res) => {
-  const settle = await expenseService.getSettle(req.userId!, paramStr(req.params.id));
+  const tripId = paramStr(req.params.id);
+  if (!isUuid(tripId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
+  const settle = await expenseService.getSettle(req.userId!, tripId);
   if (!settle) {
     res.status(404).json({ error: 'Trip not found' });
     return;

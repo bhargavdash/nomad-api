@@ -113,5 +113,6 @@ See `.env.example` for required variables:
 - `SUPABASE_SERVICE_ROLE_KEY` — Supabase service role key
 - `SUPABASE_JWT_SECRET` — JWT secret for token verification
 - `DATABASE_URL` — Direct Postgres connection string
-- `AGENT_SERVICE_URL` — URL of the `nomad-agent` Python service (e.g. `http://localhost:8000`)
+- `AGENT_SERVICE_URL` — URL of the `nomad-agent` Python service (local: `http://localhost:8001`; production: existing Railway/private-network URL, not the public API domain)
+- `CORS_ORIGINS` — comma-separated browser origins (defaults include the Vercel frontend, local Next.js, and `https://nomad.coredeploy.site`)
 - `INTERNAL_AGENT_SECRET` — Shared secret for Node → Python auth; must match `INTERNAL_AGENT_SECRET` in `nomad-agent`

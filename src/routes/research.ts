@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth.js';
 import { getResearchJob } from '../services/research.service.js';
 import { getTripById } from '../services/trip.service.js';
+import { isUuid } from '../utils/validate.js';
 
 const router = Router();
 
@@ -12,6 +13,10 @@ function paramStr(val: string | string[]): string {
 // GET /api/v1/trips/:id/research — poll research job status
 router.get('/:id/research', authMiddleware, async (req, res) => {
   const tripId = paramStr(req.params.id);
+  if (!isUuid(tripId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
 
   // Verify the user owns this trip
   const trip = await getTripById(req.userId!, tripId);

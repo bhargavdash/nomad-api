@@ -7,6 +7,7 @@ import { startResearchWorker } from '../workers/research.worker.js';
 import { startRefineWorker } from '../workers/refine.worker.js';
 import * as refineService from '../services/refine.service.js';
 import { devLog, devWarn } from '../utils/log.js';
+import { isUuid } from '../utils/validate.js';
 
 // Key by userId so each authenticated user gets their own independent 10/hour
 // bucket. IP-based keying is unfair for users behind shared NAT and less
@@ -34,10 +35,10 @@ function paramStr(val: string | string[]): string {
 
 // Request validation schema (matches frontend tripPlanStore shape)
 const createTripSchema = z.object({
-  destination: z.string().min(1),
+  destination: z.string().trim().min(1).max(150),
   date_from: z.string().nullable().optional(),
   date_to: z.string().nullable().optional(),
-  duration_days: z.number().optional(),
+  duration_days: z.number().int().min(1).max(30).optional(),
   travelers: z
     .string()
     .regex(/^\d+$/, 'travelers must be a positive integer')
@@ -46,13 +47,22 @@ const createTripSchema = z.object({
       return n >= 1 && n <= 10;
     }, 'travelers must be between 1 and 10')
     .optional(),
-  vibes: z.array(z.string()).optional(),
+  vibes: z.array(z.string().trim().min(1).max(50)).max(15).optional(),
   accommodation: z.enum(['Hostel', 'Budget Hotel', 'Luxury Hotel', 'Airbnb / Homestay']).optional(),
   pace: z.enum(['Slow & Soulful', 'Balanced', 'Action-Packed']).optional(),
   budget: z.enum(['Low', 'Medium', 'High', 'Very-High']).optional(),
-  preferences: z.string().optional(),
+  preferences: z.string().trim().max(1000).optional(),
   women_solo_traveller: z.boolean().optional(),
 });
+
+const updateTripSchema = z
+  .object({
+    status: z.enum(['ready', 'active', 'completed', 'archived']).optional(),
+    is_public: z.boolean().optional(),
+  })
+  .refine((d) => d.status !== undefined || d.is_public !== undefined, {
+    message: 'At least one field must be provided',
+  });
 
 // POST /api/v1/trips — create trip + start research
 router.post('/', authMiddleware, tripCreationLimiter, async (req, res) => {
@@ -87,7 +97,12 @@ router.get('/', authMiddleware, async (req, res) => {
 
 // GET /api/v1/trips/:id — get trip summary
 router.get('/:id', authMiddleware, async (req, res) => {
-  const trip = await tripService.getTripById(req.userId!, paramStr(req.params.id));
+  const tripId = paramStr(req.params.id);
+  if (!isUuid(tripId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
+  const trip = await tripService.getTripById(req.userId!, tripId);
   if (!trip) {
     res.status(404).json({ error: 'Trip not found' });
     return;
@@ -97,7 +112,12 @@ router.get('/:id', authMiddleware, async (req, res) => {
 
 // GET /api/v1/trips/:id/full — get trip with all days and stops
 router.get('/:id/full', authMiddleware, async (req, res) => {
-  const result = await tripService.getTripFull(req.userId!, paramStr(req.params.id));
+  const tripId = paramStr(req.params.id);
+  if (!isUuid(tripId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
+  const result = await tripService.getTripFull(req.userId!, tripId);
   if (!result) {
     res.status(404).json({ error: 'Trip not found' });
     return;
@@ -107,9 +127,19 @@ router.get('/:id/full', authMiddleware, async (req, res) => {
 
 // PATCH /api/v1/trips/:id — update trip
 router.patch('/:id', authMiddleware, async (req, res) => {
-  const { status } = req.body;
-  const updated = await tripService.updateTrip(req.userId!, paramStr(req.params.id), {
-    status,
+  const tripId = paramStr(req.params.id);
+  if (!isUuid(tripId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
+  const parsed = updateTripSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
+    return;
+  }
+  const updated = await tripService.updateTrip(req.userId!, tripId, {
+    ...(parsed.data.status !== undefined && { status: parsed.data.status }),
+    ...(parsed.data.is_public !== undefined && { isPublic: parsed.data.is_public }),
   });
   if (!updated) {
     res.status(404).json({ error: 'Trip not found' });
@@ -120,7 +150,12 @@ router.patch('/:id', authMiddleware, async (req, res) => {
 
 // DELETE /api/v1/trips/:id — delete trip
 router.delete('/:id', authMiddleware, async (req, res) => {
-  const deleted = await tripService.deleteTrip(req.userId!, paramStr(req.params.id));
+  const tripId = paramStr(req.params.id);
+  if (!isUuid(tripId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
+  const deleted = await tripService.deleteTrip(req.userId!, tripId);
   if (!deleted) {
     res.status(404).json({ error: 'Trip not found' });
     return;
@@ -143,13 +178,17 @@ const refineSchema = z.object({
 
 // POST /api/v1/trips/:id/refine — targeted itinerary refine (FI-1)
 router.post('/:id/refine', authMiddleware, refineLimiter, async (req, res) => {
+  const tripId = paramStr(req.params.id);
+  if (!isUuid(tripId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
   const parsed = refineSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
 
-  const tripId = paramStr(req.params.id);
   const built = await refineService.buildRefinePayload(
     req.userId!,
     tripId,
@@ -174,27 +213,29 @@ router.post('/:id/refine', authMiddleware, refineLimiter, async (req, res) => {
 
 const updateStopSchema = z.object({
   locked: z.boolean().optional(),
-  name: z.string().min(1).optional(),
-  description: z.string().optional(),
-  time: z.string().optional(),
+  name: z.string().trim().min(1).max(150).optional(),
+  description: z.string().trim().max(2000).optional(),
+  time: z.string().trim().max(20).optional(),
   ampm: z.enum(['AM', 'PM']).optional(),
   visited: z.boolean().optional(),
 });
 
 // PATCH /api/v1/trips/:id/stops/:stopId — lock/edit a stop
 router.patch('/:id/stops/:stopId', authMiddleware, async (req, res) => {
+  const tripId = paramStr(req.params.id);
+  const stopId = paramStr(req.params.stopId);
+  if (!isUuid(tripId) || !isUuid(stopId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
+
   const parsed = updateStopSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Validation failed', details: parsed.error.flatten() });
     return;
   }
 
-  const stop = await tripService.updateStop(
-    req.userId!,
-    paramStr(req.params.id),
-    paramStr(req.params.stopId),
-    parsed.data,
-  );
+  const stop = await tripService.updateStop(req.userId!, tripId, stopId, parsed.data);
 
   if (!stop) {
     res.status(404).json({ error: 'Stop not found' });
@@ -206,11 +247,14 @@ router.patch('/:id/stops/:stopId', authMiddleware, async (req, res) => {
 
 // DELETE /api/v1/trips/:id/stops/:stopId — remove a stop
 router.delete('/:id/stops/:stopId', authMiddleware, async (req, res) => {
-  const deleted = await tripService.deleteStop(
-    req.userId!,
-    paramStr(req.params.id),
-    paramStr(req.params.stopId),
-  );
+  const tripId = paramStr(req.params.id);
+  const stopId = paramStr(req.params.stopId);
+  if (!isUuid(tripId) || !isUuid(stopId)) {
+    res.status(400).json({ error: 'Invalid ID format' });
+    return;
+  }
+
+  const deleted = await tripService.deleteStop(req.userId!, tripId, stopId);
 
   if (!deleted) {
     res.status(404).json({ error: 'Stop not found' });

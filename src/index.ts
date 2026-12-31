@@ -1,4 +1,4 @@
-import { env } from './env.js';
+import { env, corsOrigins } from './env.js';
 import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
@@ -26,7 +26,7 @@ app.set('trust proxy', 1);
 // CORS — only allow the web frontends (React Native is not a browser; it ignores CORS)
 app.use(
   cors({
-    origin: ['https://nomad-web-ten.vercel.app', 'http://localhost:3000'],
+    origin: corsOrigins,
     credentials: true,
   }),
 );

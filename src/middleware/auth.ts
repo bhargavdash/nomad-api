@@ -1,10 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import { createRemoteJWKSet, jwtVerify, JWTPayload } from 'jose';
+import { env } from '../env.js';
+
+const supabaseBaseUrl = (env.SUPABASE_URL ?? 'https://qtqignacbrwhblgjbxat.supabase.co').replace(
+  /\/+$/,
+  '',
+);
 
 // Supabase JWKS endpoint
-const JWKS = createRemoteJWKSet(
-  new URL('https://qtqignacbrwhblgjbxat.supabase.co/auth/v1/.well-known/jwks.json'),
-);
+const JWKS = createRemoteJWKSet(new URL(`${supabaseBaseUrl}/auth/v1/.well-known/jwks.json`));
 
 // Extend Request type if needed
 interface AuthenticatedRequest extends Request {
@@ -28,7 +32,7 @@ export async function authMiddleware(
 
   try {
     const { payload } = await jwtVerify(token, JWKS, {
-      issuer: 'https://qtqignacbrwhblgjbxat.supabase.co/auth/v1',
+      issuer: `${supabaseBaseUrl}/auth/v1`,
       audience: 'authenticated', // important for Supabase
     });
 

@@ -74,22 +74,28 @@ export async function getTripFull(userId: string, tripId: string) {
   return { trip: tripData, days };
 }
 
-export async function updateTrip(userId: string, tripId: string, data: { status?: string }) {
-  const existing = await prisma.trip.findFirst({
-    where: { id: tripId, userId },
-  });
-  if (!existing) return null;
-
-  if (data.status === 'active') {
-    await prisma.trip.updateMany({
-      where: { userId, status: 'active', NOT: { id: tripId } },
-      data: { status: 'ready' },
+export async function updateTrip(
+  userId: string,
+  tripId: string,
+  data: { status?: string; isPublic?: boolean },
+) {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.trip.findFirst({
+      where: { id: tripId, userId },
     });
-  }
+    if (!existing) return null;
 
-  return prisma.trip.update({
-    where: { id: tripId },
-    data,
+    if (data.status === 'active') {
+      await tx.trip.updateMany({
+        where: { userId, status: 'active', NOT: { id: tripId } },
+        data: { status: 'ready' },
+      });
+    }
+
+    return tx.trip.update({
+      where: { id: tripId },
+      data,
+    });
   });
 }
 
